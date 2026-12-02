@@ -48,14 +48,15 @@ O produtor rural precisa saber quanto de cada talhão está ocupado, quais cultu
 
 R1 e R2 violadas retornam 400 com a regra explicada. R3 é um cálculo automático. Plantio ativo tem data de colheita nula; registrar a colheita libera sua área. A colheita não pode anteceder o plantio, ser futura ou ser registrada duas vezes. O cadastro protege o limite de área também em requisições simultâneas.
 
-**Fora do escopo:** frontend, autenticação, estoque, meteorologia, edição e exclusão de cadastros. Registrar colheita é uma operação própria, não uma edição genérica. O ciclo informado pelo produtor é uma estimativa.
+**Fora do escopo:** frontend, estoque, meteorologia, edição e exclusão de cadastros. Registrar colheita é uma operação própria, não uma edição genérica. O ciclo informado pelo produtor é uma estimativa. A autenticação JWT foi adicionada pela [carta C4](#carta-c4--guardião-autenticação-jwt).
 
 ## Tecnologias
 
 | O quê | Qual |
 |---|---|
 | Linguagem | Java 25 definido no pom.xml |
-| Framework | Spring Boot 3.5.16: Web, Validation e Data JPA |
+| Framework | Spring Boot 3.5.16: Web, Validation, Data JPA e Security |
+| Autenticação | JWT (jjwt 0.12.6) com senhas em BCrypt |
 | Banco de dados | PostgreSQL 16, em Docker Compose |
 | Migrations | Flyway |
 | Documentação da API | springdoc-openapi 2.9.1 e Swagger UI |
@@ -195,15 +196,72 @@ Para compilar, testar e empacotar:
 .\mvnw.cmd verify
 ```
 
+## Carta C4 — Guardião (autenticação JWT)
+
+**Carta sorteada:** C4 — Guardião.
+
+### O que foi implementado
+
+- `POST /auth/login` recebe usuário e senha e devolve um token JWT (HS256).
+- Spring Security stateless: **POST, PUT e DELETE exigem token**; sem token (ou com token inválido/expirado) a API retorna **401** no formato `ErroDTO`.
+- Rotas **GET**, Swagger (`/swagger-ui.html`, `/v3/api-docs`) e `POST /auth/login` são **públicos**.
+- Senhas guardadas apenas como hash **BCrypt** na tabela `usuarios` (migration `V5__criar_usuarios.sql`). Não há cadastro público de usuários: o usuário inicial é criado na inicialização a partir de variáveis de ambiente (somente se ainda não existir).
+- Nenhuma chave ou senha fica no código: a chave JWT vem de `JWT_SECRET`.
+- Swagger com botão **Authorize** (Bearer JWT).
+
+### Variáveis de ambiente
+
+| Variável | Obrigatória | Descrição |
+|---|---|---|
+| `JWT_SECRET` | sim | Chave de assinatura, mínimo de 32 caracteres. Sem ela a API não inicia |
+| `APP_ADMIN_USERNAME` | não (padrão `admin`) | Usuário inicial |
+| `APP_ADMIN_PASSWORD` | sim, para criar o usuário inicial | Senha inicial (gravada com BCrypt) |
+| `JWT_EXPIRATION_SECONDS` | não (padrão 3600) | Validade do token |
+
+### Como executar e usar o token
+
+```powershell
+docker compose up -d --wait
+$env:JWT_SECRET = "troque-por-uma-chave-com-pelo-menos-32-caracteres"
+$env:APP_ADMIN_USERNAME = "admin"
+$env:APP_ADMIN_PASSWORD = "escolha-uma-senha"
+.\mvnw.cmd spring-boot:run
+```
+
+1. Login:
+
+```http
+POST /auth/login
+Content-Type: application/json
+
+{"username":"admin","password":"escolha-uma-senha"}
+```
+
+Resposta 200: `{"token":"<jwt>","tipo":"Bearer","expiraEmSegundos":3600}`. Credenciais inválidas retornam 401; campos vazios, 400.
+
+2. Use o token nas rotas protegidas: `Authorization: Bearer <jwt>`. No Swagger UI, clique em **Authorize** e cole apenas o token.
+
+| Rota | Autenticação |
+|---|---|
+| `POST /auth/login` | pública |
+| `GET /talhoes`, `/culturas`, `/plantios` (e `/{id}`), Swagger | pública |
+| `POST /talhoes`, `POST /culturas`, `POST /plantios` | **JWT obrigatório** |
+| `PUT /plantios/{id}/colher` | **JWT obrigatório** |
+| qualquer `DELETE` | **JWT obrigatório** |
+
+### Testar
+
+Com Docker Desktop aberto: `.\mvnw.cmd test`. Os testes definem chave e usuário próprios (não dependem das variáveis acima). `AuthApiTest` cobre login, 401 sem/inválido token, BCrypt, rotas GET públicas e OpenAPI; `PlantioApiTest` passou a autenticar via login.
+
 ## Situação do projeto
 
 | Parte | Situação |
 |---|---|
 | Desenho | Problema, regras, modelo, diagrama e contrato documentados e alinhados às três entidades |
-| Estrutura | Talhão, Cultura e Plantio com migrations (V1–V4), entidades, DTOs e todas as camadas |
-| API e regras | Cadastro e consultas das três entidades, colheita e R1–R3 implementados exclusivamente na aplicação; 10 testes de integração aprovados |
+| Estrutura | Talhão, Cultura, Plantio e Usuário com migrations (V1–V5), entidades, DTOs e todas as camadas |
+| API, regras e segurança | Cadastro e consultas das três entidades, colheita, R1–R3 e autenticação JWT (Carta C4); 17 testes de integração aprovados |
 
-**Validação:** suíte executada com PostgreSQL via Testcontainers: **10 testes, 0 falhas, 0 erros, 0 ignorados e BUILD SUCCESS**, incluindo verificação de que o banco mantém apenas integridade estrutural sem `CHECK` de regras de negócio. Os testes manuais confirmaram cadastro/listagem de plantios, previsão, liberação de área após colheita e bloqueio de excesso pela R1. Veja as evidências e os cenários restantes em [validação](docs/validacao.md). Ainda falta conferir a entrega em clone limpo e completar os cenários manuais documentados.
+**Validação:** suíte executada com PostgreSQL via Testcontainers: **17 testes, 0 falhas, 0 erros, 0 ignorados e BUILD SUCCESS** (`PlantioApiTest` + `AuthApiTest`), incluindo verificação de que o banco mantém apenas integridade estrutural sem `CHECK` de regras de negócio e proteção JWT das rotas de escrita. Os testes manuais confirmaram cadastro/listagem de plantios, previsão, liberação de área após colheita e bloqueio de excesso pela R1. Veja as evidências e os cenários restantes em [validação](docs/validacao.md). Ainda falta conferir a entrega em clone limpo e completar os cenários manuais documentados.
 
 ## Documentação
 

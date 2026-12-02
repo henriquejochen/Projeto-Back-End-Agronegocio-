@@ -6,6 +6,7 @@ package api.controller;
 
 import api.dto.ErroDTO;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -44,8 +45,11 @@ public class CulturaController {
         @ApiResponse(responseCode = "201", description = "Cadastro realizado",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = CulturaResponseDTO.class))),
         @ApiResponse(responseCode = "400", description = "Dados inválidos",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErroDTO.class))),
+        @ApiResponse(responseCode = "401", description = "Token JWT ausente ou inválido",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErroDTO.class)))
     })
+    @SecurityRequirement(name = "bearerAuth")
     @PostMapping
     public ResponseEntity<CulturaResponseDTO> criar(
             @Valid @RequestBody CulturaRequestDTO dto

@@ -35,6 +35,21 @@ class PlantioApiTest {
         registry.add("spring.datasource.url", banco::getJdbcUrl);
         registry.add("spring.datasource.username", banco::getUsername);
         registry.add("spring.datasource.password", banco::getPassword);
+        registry.add("security.jwt.secret", () -> "chave-jwt-somente-para-testes-0123456789");
+        registry.add("security.bootstrap.username", () -> "admin-teste");
+        registry.add("security.bootstrap.password", () -> "senha-teste-123");
+    }
+
+    private volatile String token;
+
+    private String token() {
+        if (token == null) {
+            var response = http.postForEntity("/auth/login",
+                    Map.of("username", "admin-teste", "password", "senha-teste-123"), JsonNode.class);
+            assertThat(response.getStatusCode().value()).isEqualTo(200);
+            token = response.getBody().path("token").asText();
+        }
+        return token;
     }
 
     @Autowired TestRestTemplate http;
@@ -61,6 +76,7 @@ class PlantioApiTest {
     private ResponseEntity<JsonNode> enviar(HttpMethod method, String path, Object body) {
         var headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setBearerAuth(token());
         return http.exchange(path, method, new HttpEntity<>(body, headers), JsonNode.class);
     }
 
@@ -91,7 +107,7 @@ class PlantioApiTest {
         var list = http.getForEntity("/plantios", JsonNode.class);
         assertThat(list.getStatusCode().value()).isEqualTo(200);
         assertThat(list.getBody()).anyMatch(item -> item.path("id").asLong() == id);
-        assertThat(jdbc.queryForObject("select count(*) from flyway_schema_history where success", Integer.class)).isEqualTo(4);
+        assertThat(jdbc.queryForObject("select count(*) from flyway_schema_history where success", Integer.class)).isEqualTo(5);
     }
 
     @Test

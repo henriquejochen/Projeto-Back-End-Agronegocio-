@@ -10,6 +10,7 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -46,6 +47,10 @@ public class ApiExceptionHandler {
     public ResponseEntity<ErroDTO> tratarCorpoIlegivel(HttpMessageNotReadableException e, HttpServletRequest request) {
         return responder(HttpStatus.BAD_REQUEST,
                 "Corpo da requisição inválido: confira o JSON e o formato das datas (yyyy-MM-dd)", request, List.of());
+    }
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErroDTO> tratarAutenticacao(AuthenticationException e, HttpServletRequest request) {
+        return responder(HttpStatus.UNAUTHORIZED, "Usuário ou senha inválidos", request, List.of());
     }
     private ResponseEntity<ErroDTO> responder(HttpStatus status, String mensagem, HttpServletRequest request,
                                               List<CampoErroDTO> campos) {

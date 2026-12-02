@@ -15,6 +15,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.media.*;
 import io.swagger.v3.oas.annotations.responses.*;
@@ -27,11 +28,13 @@ public class PlantioController {
 
     public PlantioController(PlantioService service) { this.service = service; }
 
+    @SecurityRequirement(name = "bearerAuth")
     @PostMapping
     @Operation(summary = "Cadastrar plantio", description = "Aplica R1 (área), R2 (irrigação) e R3 (previsão)")
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "Plantio criado", content = @Content(schema = @Schema(implementation = PlantioResponseDTO.class))),
         @ApiResponse(responseCode = "400", description = "Campo inválido ou regra violada", content = @Content(schema = @Schema(implementation = ErroDTO.class))),
+        @ApiResponse(responseCode = "401", description = "Token JWT ausente ou inválido", content = @Content(schema = @Schema(implementation = ErroDTO.class))),
         @ApiResponse(responseCode = "404", description = "Talhão ou cultura inexistente", content = @Content(schema = @Schema(implementation = ErroDTO.class)))
     })
     public ResponseEntity<PlantioResponseDTO> criar(@Valid @RequestBody PlantioRequestDTO dto) {
@@ -53,11 +56,13 @@ public class PlantioController {
     })
     public PlantioResponseDTO buscar(@PathVariable Long id) { return service.buscar(id); }
 
+    @SecurityRequirement(name = "bearerAuth")
     @PutMapping("/{id}/colher")
     @Operation(summary = "Registrar colheita", description = "Libera a área e preserva a previsão original")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Colheita registrada", content = @Content(schema = @Schema(implementation = PlantioResponseDTO.class))),
         @ApiResponse(responseCode = "400", description = "Data inválida ou colheita repetida", content = @Content(schema = @Schema(implementation = ErroDTO.class))),
+        @ApiResponse(responseCode = "401", description = "Token JWT ausente ou inválido", content = @Content(schema = @Schema(implementation = ErroDTO.class))),
         @ApiResponse(responseCode = "404", description = "Plantio inexistente", content = @Content(schema = @Schema(implementation = ErroDTO.class)))
     })
     public PlantioResponseDTO colher(@PathVariable Long id, @Valid @RequestBody ColheitaRequestDTO dto) {
