@@ -32,6 +32,9 @@ public class CulturaService {
 
     @Transactional
     public CulturaResponseDTO criar(CulturaRequestDTO dto) {
+        if (dto.cicloDias() < 1 || dto.cicloDias() > 3650) {
+            throw new RegraDeNegocioException("O ciclo da cultura deve estar entre 1 e 3650 dias");
+        }
         return mapper.toResponse(
                 repository.save(mapper.toEntity(dto))
         );

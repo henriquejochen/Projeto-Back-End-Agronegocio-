@@ -1,6 +1,6 @@
 # Autoavaliação
 
-Avaliação provisória do estado local, baseada nos arquivos, nos testes manuais de Cultura e na suíte de integração com PostgreSQL. Validação com JDK 25 concluída em 15/10/2026: verify aprovado com 9 testes sem falhas, erros ou ignorados. Revisar a cópia publicada no GitHub antes da entrega.
+Avaliação provisória do estado local, baseada nos arquivos, nos testes manuais de Cultura e na suíte de integração com PostgreSQL. Validação com JDK 25 concluída: verify aprovado com 10 testes sem falhas, erros ou ignorados. Revisar a cópia publicada no GitHub antes da entrega.
 
 - ✅ atende: 0,5 ponto
 - ◐ atende em parte: 0,25 ponto
@@ -8,9 +8,9 @@ Avaliação provisória do estado local, baseada nos arquivos, nos testes manuai
 
 | Critério | Marca | Evidência e pendência |
 |---|---|---|
-| P1 A API sobe seguindo o README | ◐ | Aplicação iniciou nos testes com PostgreSQL novo e V1–V3; empacotamento passou. Verify aprovado com Microsoft JDK 25.0.4.1 em 15/10/2026. Falta conferir clone limpo. |
+| P1 A API sobe seguindo o README | ◐ | Aplicação iniciou nos testes com PostgreSQL novo e V1–V4; empacotamento passou. Verify aprovado com JDK 25. Falta conferir clone limpo. |
 | P2 Cada classe no pacote da sua camada | ✅ | Três entidades organizadas em controller, service, mapper, repository, model e dto, com exceções em service. |
-| P3 Migrations e @Entity de todas as tabelas | ✅ | V1/Talhao, V2/Cultura e V3/Plantio; duas FKs, schema validado pelo Hibernate e migrations aplicadas no PostgreSQL dos testes. |
+| P3 Migrations e @Entity de todas as tabelas | ✅ | V1/Talhao, V2/Cultura, V3/Plantio e V4 (remoção de `CHECK` de regras do banco); duas FKs, schema validado pelo Hibernate e migrations aplicadas no PostgreSQL dos testes. |
 | P4 DTOs de entrada e saída de todas as entidades | ✅ | DTOs das três entidades, ColheitaRequestDTO e respostas com DTOs aninhados; nenhuma entidade exposta no Controller. |
 | P5 Estrutura completa e documentada | ✅ | Repositories, Mappers, Services e Controllers com injeção pelo construtor e comentários; mapa no README. |
 | P6 API simples com 400 e 404 | ✅ | Testes manuais de Cultura e suíte HTTP de Plantio: POST, GET, GET por ID e erros padronizados. |

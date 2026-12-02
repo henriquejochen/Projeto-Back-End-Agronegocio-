@@ -5,6 +5,7 @@
 // SITUAÇÃO: implementada.
 package api.service;
 
+import java.math.BigDecimal;
 import java.util.List;
 import api.dto.TalhaoRequestDTO;
 import api.dto.TalhaoResponseDTO;
@@ -26,6 +27,9 @@ public class TalhaoService {
 
     @Transactional
     public TalhaoResponseDTO criar(TalhaoRequestDTO dto) {
+        if (dto.areaHectares().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new RegraDeNegocioException("A área do talhão deve ser maior que zero");
+        }
         return mapper.toResponse(repository.save(mapper.toEntity(dto)));
     }
 

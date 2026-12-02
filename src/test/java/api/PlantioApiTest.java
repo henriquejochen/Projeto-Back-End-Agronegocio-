@@ -91,7 +91,32 @@ class PlantioApiTest {
         var list = http.getForEntity("/plantios", JsonNode.class);
         assertThat(list.getStatusCode().value()).isEqualTo(200);
         assertThat(list.getBody()).anyMatch(item -> item.path("id").asLong() == id);
-        assertThat(jdbc.queryForObject("select count(*) from flyway_schema_history where success", Integer.class)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("select count(*) from flyway_schema_history where success", Integer.class)).isEqualTo(4);
+    }
+
+    @Test
+    void bancoMantemApenasIntegridadeEstruturalSemRegrasDeNegocioEmCheck() {
+        Integer checksRestantes = jdbc.queryForObject("""
+                select count(*) from pg_constraint c
+                join pg_class t on t.oid = c.conrelid
+                join pg_namespace n on n.oid = t.relnamespace
+                where n.nspname = 'public'
+                  and t.relname in ('talhoes', 'culturas', 'plantios')
+                  and c.contype = 'c'
+                """, Integer.class);
+        assertThat(checksRestantes).isZero();
+
+        Integer indiceCondicional = jdbc.queryForObject("""
+                select count(*) from pg_indexes
+                where schemaname = 'public' and indexname = 'idx_plantios_ativos_talhao'
+                """, Integer.class);
+        assertThat(indiceCondicional).isZero();
+
+        Integer indiceTalhao = jdbc.queryForObject("""
+                select count(*) from pg_indexes
+                where schemaname = 'public' and indexname = 'idx_plantios_talhao'
+                """, Integer.class);
+        assertThat(indiceTalhao).isEqualTo(1);
     }
 
     @Test

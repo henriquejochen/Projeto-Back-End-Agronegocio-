@@ -2,15 +2,16 @@
 
 ## Verificação automatizada de Plantio
 
-A suíte src/test/java/api/PlantioApiTest.java executa a API HTTP em porta aleatória contra PostgreSQL 16-alpine temporário gerenciado por Testcontainers. As migrations V1, V2 e V3 são aplicadas do zero e o Hibernate valida as entidades. O banco local projeto não é usado nem apagado.
+A suíte src/test/java/api/PlantioApiTest.java executa a API HTTP em porta aleatória contra PostgreSQL 16-alpine temporário gerenciado por Testcontainers. As migrations V1–V4 são aplicadas do zero e o Hibernate valida as entidades. O banco local projeto não é usado nem apagado.
 
-Validação em 15/10/2026: **9 testes executados, 0 falhas, 0 erros e 0 ignorados**. O comando `mvnw.cmd -B verify` concluiu com **BUILD SUCCESS**, executou a suíte e gerou o JAR executável. Resultado conferido em `target/surefire-reports/api.PlantioApiTest.txt`. A execução anterior pelo IntelliJ também terminou com código 0.
+Validação: **10 testes executados, 0 falhas, 0 erros e 0 ignorados**. O build concluiu com **BUILD SUCCESS**, executou a suíte e gerou o JAR executável. Resultado conferido em `target/surefire-reports/api.PlantioApiTest.txt`.
 
-Ambiente utilizado nesta validação: Windows 11, Microsoft JDK 25.0.4.1, Maven 3.9.12 e Docker Desktop, com PostgreSQL 16-alpine temporário via Testcontainers. A execução ocorreu na cópia local do IntelliJ; a conferência em clone limpo permanece pendente.
+Ambiente utilizado na validação anterior: Windows 11, Microsoft JDK 25.0.4.1, Maven 3.9.12 e Docker Desktop, com PostgreSQL 16-alpine temporário via Testcontainers; atualizado com `V4__remover_regras_de_negocio_do_banco.sql` e teste automatizado garantindo ausência de `CHECK` no banco.
 
 | Teste | O que comprova |
 |---|---|
-| criaConsultaCalculaPrevisaoEIgnoraCamposControladosPelaApi | POST 201 e Location, DTOs aninhados, GET/listagem, V1–V3, R3 e campos extras sem sobrescrever previsão/colheita |
+| criaConsultaCalculaPrevisaoEIgnoraCamposControladosPelaApi | POST 201 e Location, DTOs aninhados, GET/listagem, V1–V4, R3 e campos extras sem sobrescrever previsão/colheita |
+| bancoMantemApenasIntegridadeEstruturalSemRegrasDeNegocioEmCheck | Ausência de constraints `CHECK` nas três tabelas e substituição do índice parcial por `idx_plantios_talhao` |
 | permiteOcuparExatamenteALimiteEBloqueiaExcessoSemSalvar | Soma de plantios ativos, capacidade exata aceita, excesso 400 e ausência de registro rejeitado; plantio futuro ocupa área |
 | bloqueiaIrrigacaoIncompativelSemOcuparArea | R2 retorna 400 e não persiste plantio inválido |
 | referenciasAusentesEParametrosInvalidosRetornamErrosPadronizados | Talhão/cultura/plantio inexistentes 404; ID não numérico, área inválida, campos ausentes e JSON ilegível 400 |

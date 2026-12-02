@@ -48,6 +48,9 @@ public class PlantioService {
         Cultura cultura = culturaRepository.findById(dto.culturaId())
                 .orElseThrow(() -> new CulturaNaoEncontradaException(dto.culturaId()));
 
+        if (dto.areaHectares().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new RegraDeNegocioException("A área do plantio deve ser maior que zero");
+        }
         BigDecimal ocupada = repository.somarAreaAtiva(talhao.getId());
         if (ocupada.add(dto.areaHectares()).compareTo(talhao.getAreaHectares()) > 0) {
             throw new RegraDeNegocioException("R1: a área dos plantios ativos não pode ultrapassar a área do talhão");
@@ -61,6 +64,9 @@ public class PlantioService {
             previsao = dto.dataPlantio().plusDays(cultura.getCicloDias());
         } catch (DateTimeException e) {
             throw new RegraDeNegocioException("R3: data de plantio fora do intervalo permitido para calcular a previsão");
+        }
+        if (!previsao.isAfter(dto.dataPlantio())) {
+            throw new RegraDeNegocioException("R3: a previsão de colheita deve ser posterior à data de plantio");
         }
         return mapper.toResponse(repository.save(mapper.toEntity(dto, talhao, cultura, previsao)));
     }

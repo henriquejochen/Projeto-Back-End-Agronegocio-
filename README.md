@@ -63,15 +63,15 @@ R1 e R2 violadas retornam 400 com a regra explicada. R3 é um cálculo automáti
 
 ## Arquitetura
 
-Controller → Service → Repository → PostgreSQL. O Service usa o Mapper para converter entidades, DTOs e listas. Controllers usam somente DTOs; regras ficam no Service; tabelas são criadas por migrations. Dependências são injetadas pelo construtor.
+Controller → Service → Repository → PostgreSQL. O Service usa o Mapper para converter entidades, DTOs e listas. Controllers usam somente DTOs; regras ficam exclusivamente na aplicação (DTOs e Services), mantendo no banco apenas integridade estrutural (`PRIMARY KEY`, `FOREIGN KEY` e `NOT NULL`, ajustada em `V4__remover_regras_de_negocio_do_banco.sql`); tabelas são criadas por migrations. Dependências são injetadas pelo construtor.
 
 **Mapa da estrutura:** todas as entidades do modelo possuem suas camadas implementadas. Os cabeçalhos das classes indicam camada, responsabilidade, situação e, quando aplicável, regras e rotas.
 
 | Entidade | Migration | Model | Repository | DTOs | Mapper | Service | Controller |
 |---|---|---|---|---|---|---|---|
-| Talhão | V1__criar_talhoes.sql, pronta | Talhao, implementada | TalhaoRepository, implementado | TalhaoRequestDTO / TalhaoResponseDTO, implementados | TalhaoMapper, implementado | TalhaoService, implementado | TalhaoController, implementado |
-| Cultura | V2__criar_culturas.sql, pronta | Cultura, implementada | CulturaRepository, implementado | CulturaRequestDTO / CulturaResponseDTO, implementados | CulturaMapper, implementado | CulturaService, implementado | CulturaController, implementado |
-| Plantio | V3__criar_plantios.sql, pronta | Plantio, implementada | PlantioRepository, implementado | PlantioRequestDTO / PlantioResponseDTO / ColheitaRequestDTO, implementados | PlantioMapper, implementado | PlantioService, implementado | PlantioController, implementado |
+| Talhão | V1__criar_talhoes.sql + V4, prontas | Talhao, implementada | TalhaoRepository, implementado | TalhaoRequestDTO / TalhaoResponseDTO, implementados | TalhaoMapper, implementado | TalhaoService, implementado | TalhaoController, implementado |
+| Cultura | V2__criar_culturas.sql + V4, prontas | Cultura, implementada | CulturaRepository, implementado | CulturaRequestDTO / CulturaResponseDTO, implementados | CulturaMapper, implementado | CulturaService, implementado | CulturaController, implementado |
+| Plantio | V3__criar_plantios.sql + V4, prontas | Plantio, implementada | PlantioRepository, implementado | PlantioRequestDTO / PlantioResponseDTO / ColheitaRequestDTO, implementados | PlantioMapper, implementado | PlantioService, implementado | PlantioController, implementado |
 
 Infraestrutura implementada: Application, OpenApiConfig, ApiExceptionHandler, ErroDTO, CampoErroDTO, RecursoNaoEncontradoException e RegraDeNegocioException. TalhaoNaoEncontradoException e CulturaNaoEncontradaException especializam o erro 404. PlantioNaoEncontradoException especializa o erro 404 de Plantio. As exceções ficam em service, conforme o template da disciplina.
 
@@ -177,7 +177,7 @@ Se a porta 8080 estiver ocupada:
 
 Nesse caso, use http://localhost:8081/swagger-ui.html e http://localhost:8081/v3/api-docs. A porta 8081 foi usada nos testes manuais de Cultura. Mantenha o terminal aberto durante os testes.
 
-Para parar: Ctrl+C na API e docker compose stop no banco. Alterações em tabelas já criadas exigem migration nova; não altere V1, V2 ou V3 já aplicadas.
+Para parar: Ctrl+C na API e docker compose stop no banco. Alterações em tabelas já criadas exigem migration nova; não altere V1–V4 já aplicadas.
 
 ### Testes automatizados
 
@@ -200,10 +200,10 @@ Para compilar, testar e empacotar:
 | Parte | Situação |
 |---|---|
 | Desenho | Problema, regras, modelo, diagrama e contrato documentados e alinhados às três entidades |
-| Estrutura | Talhão, Cultura e Plantio com migrations, entidades, DTOs e todas as camadas |
-| API e regras | Cadastro e consultas das três entidades, colheita e R1–R3 implementados; 9 testes de integração aprovados |
+| Estrutura | Talhão, Cultura e Plantio com migrations (V1–V4), entidades, DTOs e todas as camadas |
+| API e regras | Cadastro e consultas das três entidades, colheita e R1–R3 implementados exclusivamente na aplicação; 10 testes de integração aprovados |
 
-**Validação em 15/10/2026:** `mvnw.cmd -B verify` executado com Microsoft JDK 25.0.4.1 e Docker Desktop: **9 testes, 0 falhas, 0 erros, 0 ignorados e BUILD SUCCESS**, com JAR executável gerado. Os testes manuais confirmaram cadastro/listagem de plantios, previsão, liberação de área após colheita e bloqueio de excesso pela R1. Veja as evidências e os cenários restantes em [validação](docs/validacao.md). Ainda falta conferir a entrega em clone limpo e completar os cenários manuais documentados.
+**Validação:** suíte executada com PostgreSQL via Testcontainers: **10 testes, 0 falhas, 0 erros, 0 ignorados e BUILD SUCCESS**, incluindo verificação de que o banco mantém apenas integridade estrutural sem `CHECK` de regras de negócio. Os testes manuais confirmaram cadastro/listagem de plantios, previsão, liberação de área após colheita e bloqueio de excesso pela R1. Veja as evidências e os cenários restantes em [validação](docs/validacao.md). Ainda falta conferir a entrega em clone limpo e completar os cenários manuais documentados.
 
 ## Documentação
 
