@@ -37,8 +37,7 @@ build/
 
 ### Mac OS ###
 .DS_Store
-# Configurações locais e logs
-.env
-.env.*
-!.env.example
+# Logs e variações pessoais do .env (o .env de desenvolvimento é commitado, exigência do Projeto Final)
+.env.local
+.env.*.local
 *.log

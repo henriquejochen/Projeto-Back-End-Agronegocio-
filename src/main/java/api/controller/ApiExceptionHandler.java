@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -26,6 +27,11 @@ public class ApiExceptionHandler {
     public ResponseEntity<ErroDTO> tratarParametroInvalido(MethodArgumentTypeMismatchException e,
                                                           HttpServletRequest request) {
         return responder(HttpStatus.BAD_REQUEST, "Parâmetro inválido: " + e.getName(), request, List.of());
+    }
+    @ExceptionHandler(PropertyReferenceException.class)
+    public ResponseEntity<ErroDTO> tratarOrdenacaoInvalida(PropertyReferenceException e, HttpServletRequest request) {
+        return responder(HttpStatus.BAD_REQUEST, "Ordenação inválida: campo " + e.getPropertyName() + " não existe",
+                request, List.of());
     }
     @ExceptionHandler(RecursoNaoEncontradoException.class)
     public ResponseEntity<ErroDTO> tratarNaoEncontrado(RecursoNaoEncontradoException e, HttpServletRequest request) {
