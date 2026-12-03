@@ -4,15 +4,15 @@ services:
     image: postgres:16-alpine
     container_name: agronegocio-backend-postgres
     environment:
-      POSTGRES_DB: projeto
-      POSTGRES_USER: projeto
-      POSTGRES_PASSWORD: projeto
+      POSTGRES_DB: ${POSTGRES_DB:-projeto}
+      POSTGRES_USER: ${POSTGRES_USER:-projeto}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-projeto}
     ports:
-      - "5437:5432"
+      - "${POSTGRES_PORT:-5437}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U projeto -d projeto"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 5

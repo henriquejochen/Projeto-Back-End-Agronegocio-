@@ -19,9 +19,11 @@ Talhão, Cultura e Plantio estão implementados. Cadastro, consultas e colheita 
 
 | Verbo | Caminho | O que faz | Entrada | Saída | Sucesso | Erros | Funciona |
 |---|---|---|---|---|---|---|---|
-| POST | /talhoes | Cadastra talhão | TalhaoRequestDTO | TalhaoResponseDTO | 201 | 400 | sim |
-| GET | /talhoes | Lista por ID | Nenhuma | Lista de TalhaoResponseDTO | 200 | — | sim |
+| POST | /talhoes | Cadastra talhão | TalhaoRequestDTO | TalhaoResponseDTO | 201 | 400, 401 | sim |
+| GET | /talhoes | Lista paginada com filtros opcionais | nome, irrigado, areaMinima, areaMaxima, page, size, sort | Página de TalhaoResponseDTO | 200 | 400 | sim |
 | GET | /talhoes/{id} | Busca talhão | ID no caminho | TalhaoResponseDTO | 200 | 400, 404 | sim |
+| PUT | /talhoes/{id} | Edita talhão | TalhaoRequestDTO | TalhaoResponseDTO | 200 | 400, 401, 404 | sim |
+| DELETE | /talhoes/{id} | Exclui talhão sem plantios | ID no caminho | Sem corpo | 204 | 400, 401, 404 | sim |
 | POST | /culturas | Cadastra cultura | CulturaRequestDTO | CulturaResponseDTO | 201 | 400 | sim |
 | GET | /culturas | Lista por ID | Nenhuma | Lista de CulturaResponseDTO | 200 | — | sim |
 | GET | /culturas/{id} | Busca cultura | ID no caminho | CulturaResponseDTO | 200 | 400, 404 | sim |
@@ -36,8 +38,10 @@ Talhão, Cultura e Plantio estão implementados. Cadastro, consultas e colheita 
 |---|---|---|---|---|---|
 | POST | /plantios | R1 (área), R2 (irrigação), R3 (previsão) | 201 | 400, 404 | Implementada |
 | PUT | /plantios/{id}/colher | Impedir repetição e datas inválidas; liberar área | 200 | 400, 404 | Implementada |
+| PUT | /talhoes/{id} | Área não pode ficar menor que a ocupada por plantios ativos (R1); irrigação não pode ser removida com plantio ativo de cultura que a exige (R2) | 200 | 400, 401, 404 | Implementada |
+| DELETE | /talhoes/{id} | Talhão com plantios registrados não pode ser excluído (preserva o histórico) | 204 | 400, 401, 404 | Implementada |
 
-Edição e exclusão genéricas não fazem parte do escopo. As rotas de colheita acima são necessárias para o fluxo de negócio.
+Edição e exclusão de Talhão estão implementadas. Edição e exclusão de Cultura e Plantio ficam com os respectivos responsáveis (veja a [divisão da equipe](divisao-da-equipe.md)). A rota de colheita continua sendo a operação própria do fluxo de negócio do Plantio.
 
 ## DTOs
 
@@ -65,9 +69,66 @@ Retorna 201, cabeçalho Location: /talhoes/1 e:
 {"id":1,"nome":"Talhão Norte","areaHectares":10.50,"irrigado":true}
 ~~~
 
-GET /talhoes retorna 200 e lista desse objeto, ou []. GET /talhoes/{id} retorna 200 e objeto, ou 404 se inexistente. ID não numérico retorna 400.
+GET /talhoes/{id} retorna 200 e objeto, ou 404 se inexistente. ID não numérico retorna 400.
 
 Nome obrigatório até 100 caracteres; área obrigatória de 0,01 a 9999999999,99, até duas casas; irrigado obrigatório, aceitando false.
+
+### GET /talhoes — paginação, ordenação e filtros
+
+Todos os parâmetros são opcionais e podem ser combinados.
+
+| Parâmetro | Tipo | Exemplo | O que faz |
+|---|---|---|---|
+| nome | texto | `nome=norte` | Parte do nome, sem diferenciar maiúsculas |
+| irrigado | boolean | `irrigado=true` | Só irrigados (true) ou só não irrigados (false) |
+| areaMinima | decimal | `areaMinima=5` | Área maior ou igual, em hectares |
+| areaMaxima | decimal | `areaMaxima=20` | Área menor ou igual, em hectares |
+| page | inteiro | `page=0` | Página, começando em 0 (padrão 0) |
+| size | inteiro | `size=10` | Itens por página (padrão 10) |
+| sort | campo,direção | `sort=areaHectares,desc` | Ordenação por id, nome, areaHectares ou irrigado (padrão `id,asc`) |
+
+GET /talhoes?irrigado=true&sort=areaHectares,desc&size=2 retorna 200:
+~~~json
+{
+  "content": [
+    {"id":2,"nome":"Talhão Sul","areaHectares":20.00,"irrigado":true},
+    {"id":1,"nome":"Talhão Norte","areaHectares":10.50,"irrigado":true}
+  ],
+  "page": {"size":2,"number":0,"totalElements":3,"totalPages":2}
+}
+~~~
+
+Sem resultados, `content` vem vazio e `totalElements` é 0. Campo de ordenação inexistente (`sort=xyz`), `areaMinima` maior que `areaMaxima` ou `irrigado` diferente de true/false retornam 400.
+
+### PUT /talhoes/{id} — requer JWT
+
+Recebe o mesmo TalhaoRequestDTO do cadastro e substitui nome, área e irrigação:
+~~~json
+{"nome":"Talhão Norte ampliado","areaHectares":12.00,"irrigado":true}
+~~~
+
+Retorna 200 com o talhão atualizado. Regras verificadas no TalhaoService, com o talhão bloqueado durante a operação (o mesmo bloqueio do cadastro de plantios):
+
+- a nova área não pode ser menor que a soma dos plantios ativos (igualdade é permitida), para não invalidar a R1;
+- `irrigado` não pode passar para false enquanto houver plantio ativo de cultura que exige irrigação, para não invalidar a R2.
+
+Exemplo de regra violada (400):
+~~~json
+{
+  "status":400,
+  "erro":"Bad Request",
+  "mensagem":"A área do talhão não pode ser menor que a área ocupada por plantios ativos (6 ha)",
+  "caminho":"/talhoes/1",
+  "timestamp":"2026-12-02T14:00:00",
+  "campos":[]
+}
+~~~
+
+Campos inválidos retornam 400 com a lista `campos`, como no cadastro; ID inexistente, 404; sem token, 401.
+
+### DELETE /talhoes/{id} — requer JWT
+
+Retorna 204 sem corpo. Talhão com qualquer plantio registrado, ativo ou já colhido, não é excluído, para preservar o histórico (400, mensagem "O talhão possui plantios registrados e não pode ser excluído"). ID inexistente retorna 404; sem token, 401.
 
 ## Cultura — implementada
 

@@ -36,6 +36,12 @@ public class Talhao {
         this.irrigado = irrigado;
     }
 
+    public void atualizar(String nome, BigDecimal areaHectares, boolean irrigado) {
+        this.nome = nome;
+        this.areaHectares = areaHectares;
+        this.irrigado = irrigado;
+    }
+
     public Long getId() { return id; }
     public String getNome() { return nome; }
     public BigDecimal getAreaHectares() { return areaHectares; }

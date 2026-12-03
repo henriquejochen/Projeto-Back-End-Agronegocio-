@@ -1,5 +1,5 @@
 // CAMADA: Repository
-// RESPONSABILIDADE: persiste plantios, consulta ocupação ativa e bloqueia colheitas concorrentes.
+// RESPONSABILIDADE: persiste plantios, consulta ocupação ativa, vínculos com talhões e bloqueia colheitas concorrentes.
 // SITUAÇÃO: implementada.
 package api.repository;
 
@@ -19,6 +19,10 @@ public interface PlantioRepository extends JpaRepository<Plantio, Long> {
 
     @Query("select p.talhao.id from Plantio p where p.id = :id")
     Optional<Long> buscarTalhaoId(@Param("id") Long id);
+
+    boolean existsByTalhaoId(Long talhaoId);
+
+    boolean existsByTalhaoIdAndDataColheitaIsNullAndCulturaExigeIrrigacaoTrue(Long talhaoId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Plantio p where p.id = :id")

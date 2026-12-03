@@ -2,7 +2,7 @@
 
 Backend para produtores e responsáveis pelo manejo cadastrarem talhões e culturas. O sistema controla a ocupação das áreas, a necessidade de irrigação e a previsão de colheita.
 
-Projeto Final da disciplina de Backend (Engenharia de Software, SATC). **Etapa 1: arquitetura do backend.**
+Projeto Final da disciplina de Backend (Engenharia de Software, SATC). **N3: API da Etapa 1 evoluída, com a carta-desafio C4 (Guardião).**
 
 ## Índice
 
@@ -13,6 +13,8 @@ Projeto Final da disciplina de Backend (Engenharia de Software, SATC). **Etapa 1
 - [Entidades](#entidades)
 - [Rotas](#rotas)
 - [Como executar](#como-executar)
+- [Carta C4 — Guardião](#carta-c4--guardião-autenticação-jwt)
+- [Limitações](#limitações)
 - [Situação do projeto](#situação-do-projeto)
 - [Documentação](#documentação)
 
@@ -48,7 +50,7 @@ O produtor rural precisa saber quanto de cada talhão está ocupado, quais cultu
 
 R1 e R2 violadas retornam 400 com a regra explicada. R3 é um cálculo automático. Plantio ativo tem data de colheita nula; registrar a colheita libera sua área. A colheita não pode anteceder o plantio, ser futura ou ser registrada duas vezes. O cadastro protege o limite de área também em requisições simultâneas.
 
-**Fora do escopo:** frontend, estoque, meteorologia, edição e exclusão de cadastros. Registrar colheita é uma operação própria, não uma edição genérica. O ciclo informado pelo produtor é uma estimativa. A autenticação JWT foi adicionada pela [carta C4](#carta-c4--guardião-autenticação-jwt).
+**Fora do escopo:** frontend, estoque e meteorologia. Registrar colheita é uma operação própria, não uma edição genérica. Edição e exclusão de Talhão estão implementadas; as de Cultura e Plantio estão em desenvolvimento (veja [Limitações](#limitações)). O ciclo informado pelo produtor é uma estimativa. A autenticação JWT foi adicionada pela [carta C4](#carta-c4--guardião-autenticação-jwt).
 
 ## Tecnologias
 
@@ -74,7 +76,7 @@ Controller → Service → Repository → PostgreSQL. O Service usa o Mapper par
 | Cultura | V2__criar_culturas.sql + V4, prontas | Cultura, implementada | CulturaRepository, implementado | CulturaRequestDTO / CulturaResponseDTO, implementados | CulturaMapper, implementado | CulturaService, implementado | CulturaController, implementado |
 | Plantio | V3__criar_plantios.sql + V4, prontas | Plantio, implementada | PlantioRepository, implementado | PlantioRequestDTO / PlantioResponseDTO / ColheitaRequestDTO, implementados | PlantioMapper, implementado | PlantioService, implementado | PlantioController, implementado |
 
-Infraestrutura implementada: Application, OpenApiConfig, ApiExceptionHandler, ErroDTO, CampoErroDTO, RecursoNaoEncontradoException e RegraDeNegocioException. TalhaoNaoEncontradoException e CulturaNaoEncontradaException especializam o erro 404. PlantioNaoEncontradoException especializa o erro 404 de Plantio. As exceções ficam em service, conforme o template da disciplina.
+Infraestrutura implementada: Application, OpenApiConfig, PaginacaoConfig (formato JSON das páginas), ApiExceptionHandler, ErroDTO, CampoErroDTO, RecursoNaoEncontradoException e RegraDeNegocioException. TalhaoNaoEncontradoException e CulturaNaoEncontradaException especializam o erro 404. PlantioNaoEncontradoException especializa o erro 404 de Plantio. As exceções ficam em service, conforme o template da disciplina.
 
 ## Entidades
 
@@ -94,9 +96,11 @@ Implementadas no código; os testes manuais confirmados e os cenários pendentes
 
 | Verbo | Caminho | O que faz | Regra | Sucesso | Erros |
 |---|---|---|---|---|---|
-| POST | /talhoes | Cadastra talhão | Validações do DTO | 201 | 400 |
-| GET | /talhoes | Lista talhões por ID | Nenhuma | 200 | — |
+| POST | /talhoes | Cadastra talhão | Validações do DTO | 201 | 400, 401 |
+| GET | /talhoes | Lista talhões com paginação, ordenação e filtros (nome, irrigado, areaMinima, areaMaxima) | Nenhuma | 200 | 400 |
 | GET | /talhoes/{id} | Consulta talhão | Nenhuma | 200 | 400, 404 |
+| PUT | /talhoes/{id} | Edita talhão | Área ≥ ocupada (R1) e irrigação mantida se exigida (R2) | 200 | 400, 401, 404 |
+| DELETE | /talhoes/{id} | Exclui talhão sem plantios | Talhão com plantios não é excluído | 204 | 400, 401, 404 |
 | POST | /culturas | Cadastra cultura | Validações do DTO | 201 | 400 |
 | GET | /culturas | Lista culturas por ID | Nenhuma | 200 | — |
 | GET | /culturas/{id} | Consulta cultura | Nenhuma | 200 | 400, 404 |
@@ -137,15 +141,47 @@ Campo inválido retorna 400; ID inexistente retorna 404. Exemplo de nome vazio, 
 
 JSON ilegível e ID não numérico também retornam 400. As regras de Plantio usam RegraDeNegocioException, com mensagem explicativa e campos vazio.
 
+Rota de escrita sem token (ou com token inválido/expirado) retorna 401:
+
+```json
+{
+  "status": 401,
+  "erro": "Unauthorized",
+  "mensagem": "Autenticação necessária: informe um token JWT válido em Authorization: Bearer",
+  "caminho": "/talhoes/1",
+  "timestamp": "2026-12-02T14:00:00",
+  "campos": []
+}
+```
+
+Excluir talhão com plantios retorna 400 com a mensagem "O talhão possui plantios registrados e não pode ser excluído". Ordenação por campo inexistente (`?sort=xyz`) retorna 400 com "Ordenação inválida".
+
+### Paginação e filtros
+
+As listagens paginadas devolvem `content` com os itens e `page` com `size`, `number`, `totalElements` e `totalPages`. Exemplo em Talhão:
+
+```http
+GET /talhoes?irrigado=true&nome=norte&sort=areaHectares,desc&page=0&size=10
+```
+
+```json
+{
+  "content": [{"id":1,"nome":"Talhão Norte","areaHectares":10.50,"irrigado":true}],
+  "page": {"size":10,"number":0,"totalElements":1,"totalPages":1}
+}
+```
+
+Padrão: página 0, 10 itens, ordenação por `id`. Todos os filtros são opcionais.
+
 ### As planejadas
 
-Não há rotas pendentes no escopo desta etapa. Edição e exclusão genéricas continuam fora do escopo.
+Edição, exclusão, paginação e filtros de Cultura e Plantio estão em desenvolvimento pelos responsáveis de cada entidade.
 
 O contrato completo, os DTOs e exemplos estão em [docs/contrato-da-api.md](docs/contrato-da-api.md).
 
 ## Como executar
 
-Pré-requisitos: JDK 25 configurado em JAVA_HOME, Docker Desktop aberto, Git e portas 5437 e 8080 disponíveis. Na primeira execução é necessário acesso à internet para baixar Maven, dependências e imagem do banco.
+Pré-requisitos: JDK 25 configurado em JAVA_HOME, Docker Desktop aberto, Git e portas 5437 e 8080 disponíveis. Não é preciso configurar variáveis: o arquivo `.env` da raiz, commitado no repositório, já traz os valores locais de desenvolvimento (banco, chave JWT e usuário inicial). Na primeira execução é necessário acesso à internet para baixar Maven, dependências e imagem do banco.
 
 Para obter uma cópia nova:
 
@@ -161,7 +197,7 @@ docker compose up -d --wait
 .\mvnw.cmd spring-boot:run
 ```
 
-No Linux/macOS, use ./mvnw spring-boot:run. O banco local usa nome, usuário e senha projeto. Flyway aplica as migrations; Hibernate valida o schema. Não crie tabelas manualmente.
+No Linux/macOS, use ./mvnw spring-boot:run. Execute os comandos na pasta raiz do projeto, onde fica o `.env`. O banco local usa nome, usuário e senha projeto. O login inicial é `admin` / `admin123` (veja a [carta C4](#carta-c4--guardião-autenticação-jwt)). Flyway aplica as migrations; Hibernate valida o schema. Não crie tabelas manualmente.
 
 | Endereço | O que é |
 |---|---|
@@ -211,20 +247,22 @@ Para compilar, testar e empacotar:
 
 ### Variáveis de ambiente
 
-| Variável | Obrigatória | Descrição |
+Todas já vêm preenchidas no `.env` da raiz com valores **somente de desenvolvimento local**. O Docker Compose lê o arquivo para o banco, e a aplicação o importa por `spring.config.import` em `application.properties`. Uma variável definida no sistema tem prioridade sobre o `.env`.
+
+| Variável | Valor no `.env` | Descrição |
 |---|---|---|
-| `JWT_SECRET` | sim | Chave de assinatura, mínimo de 32 caracteres. Sem ela a API não inicia |
-| `APP_ADMIN_USERNAME` | não (padrão `admin`) | Usuário inicial |
-| `APP_ADMIN_PASSWORD` | sim, para criar o usuário inicial | Senha inicial (gravada com BCrypt) |
-| `JWT_EXPIRATION_SECONDS` | não (padrão 3600) | Validade do token |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | `projeto` | Banco criado pelo container |
+| `POSTGRES_PORT` | `5437` | Porta do banco no computador |
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | `jdbc:postgresql://localhost:5437/projeto`, `projeto`, `projeto` | Conexão da API com o banco |
+| `JWT_SECRET` | chave local | Chave de assinatura, mínimo de 32 caracteres. Sem ela a API não inicia |
+| `JWT_EXPIRATION_SECONDS` | `3600` | Validade do token |
+| `APP_ADMIN_USERNAME` | `admin` | Usuário inicial |
+| `APP_ADMIN_PASSWORD` | `admin123` | Senha inicial (gravada com BCrypt na primeira execução) |
 
 ### Como executar e usar o token
 
 ```powershell
 docker compose up -d --wait
-$env:JWT_SECRET = "troque-por-uma-chave-com-pelo-menos-32-caracteres"
-$env:APP_ADMIN_USERNAME = "admin"
-$env:APP_ADMIN_PASSWORD = "escolha-uma-senha"
 .\mvnw.cmd spring-boot:run
 ```
 
@@ -234,7 +272,7 @@ $env:APP_ADMIN_PASSWORD = "escolha-uma-senha"
 POST /auth/login
 Content-Type: application/json
 
-{"username":"admin","password":"escolha-uma-senha"}
+{"username":"admin","password":"admin123"}
 ```
 
 Resposta 200: `{"token":"<jwt>","tipo":"Bearer","expiraEmSegundos":3600}`. Credenciais inválidas retornam 401; campos vazios, 400.
@@ -246,12 +284,22 @@ Resposta 200: `{"token":"<jwt>","tipo":"Bearer","expiraEmSegundos":3600}`. Crede
 | `POST /auth/login` | pública |
 | `GET /talhoes`, `/culturas`, `/plantios` (e `/{id}`), Swagger | pública |
 | `POST /talhoes`, `POST /culturas`, `POST /plantios` | **JWT obrigatório** |
-| `PUT /plantios/{id}/colher` | **JWT obrigatório** |
+| `PUT /talhoes/{id}`, `PUT /plantios/{id}/colher` | **JWT obrigatório** |
+| `DELETE /talhoes/{id}` | **JWT obrigatório** |
 | qualquer `DELETE` | **JWT obrigatório** |
 
 ### Testar
 
-Com Docker Desktop aberto: `.\mvnw.cmd test`. Os testes definem chave e usuário próprios (não dependem das variáveis acima). `AuthApiTest` cobre login, 401 sem/inválido token, BCrypt, rotas GET públicas e OpenAPI; `PlantioApiTest` passou a autenticar via login.
+Com Docker Desktop aberto: `.\mvnw.cmd test`. Os testes definem chave e usuário próprios (não dependem das variáveis acima). `AuthApiTest` cobre login, 401 sem/inválido token, BCrypt, rotas GET públicas e OpenAPI; `PlantioApiTest` passou a autenticar via login; `TalhaoApiTest` cobre edição e exclusão com e sem token.
+
+## Limitações
+
+- Edição, exclusão, paginação e filtros de Cultura e Plantio ainda estão em desenvolvimento; Talhão já tem o CRUD completo.
+- Não há cadastro público de usuários nem perfis de acesso: existe um único usuário inicial, criado a partir do `.env`, e todo usuário autenticado pode escrever.
+- O token JWT não pode ser revogado antes de expirar (não há logout nem refresh token).
+- Os valores do `.env` são apenas de desenvolvimento local e não devem ser usados em produção.
+- Os testes automatizados exigem Docker Desktop aberto (Testcontainers).
+- O ciclo da cultura é uma estimativa informada pelo produtor; a previsão de colheita não considera clima.
 
 ## Situação do projeto
 
@@ -259,9 +307,9 @@ Com Docker Desktop aberto: `.\mvnw.cmd test`. Os testes definem chave e usuário
 |---|---|
 | Desenho | Problema, regras, modelo, diagrama e contrato documentados e alinhados às três entidades |
 | Estrutura | Talhão, Cultura, Plantio e Usuário com migrations (V1–V5), entidades, DTOs e todas as camadas |
-| API, regras e segurança | Cadastro e consultas das três entidades, colheita, R1–R3 e autenticação JWT (Carta C4); 17 testes de integração aprovados |
+| API, regras e segurança | Cadastro e consultas das três entidades, CRUD completo com paginação e filtros em Talhão, colheita, R1–R3 e autenticação JWT (Carta C4) |
 
-**Validação:** suíte executada com PostgreSQL via Testcontainers: **17 testes, 0 falhas, 0 erros, 0 ignorados e BUILD SUCCESS** (`PlantioApiTest` + `AuthApiTest`), incluindo verificação de que o banco mantém apenas integridade estrutural sem `CHECK` de regras de negócio e proteção JWT das rotas de escrita. Os testes manuais confirmaram cadastro/listagem de plantios, previsão, liberação de área após colheita e bloqueio de excesso pela R1. Veja as evidências e os cenários restantes em [validação](docs/validacao.md). Ainda falta conferir a entrega em clone limpo e completar os cenários manuais documentados.
+**Validação:** antes da evolução de Talhão, a suíte executada com PostgreSQL via Testcontainers teve **17 testes, 0 falhas, 0 erros, 0 ignorados e BUILD SUCCESS** (`PlantioApiTest` + `AuthApiTest`). `TalhaoApiTest` (6 testes de edição, exclusão, paginação e filtros) foi adicionado depois e precisa ser executado com `.\mvnw.cmd test` antes da entrega. A validação anterior incluiu a verificação de que o banco mantém apenas integridade estrutural sem `CHECK` de regras de negócio e proteção JWT das rotas de escrita. Os testes manuais confirmaram cadastro/listagem de plantios, previsão, liberação de área após colheita e bloqueio de excesso pela R1. Veja as evidências e os cenários restantes em [validação](docs/validacao.md). Ainda falta conferir a entrega em clone limpo e completar os cenários manuais documentados.
 
 ## Documentação
 

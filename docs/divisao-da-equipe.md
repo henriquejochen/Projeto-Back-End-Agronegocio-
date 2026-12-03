@@ -60,6 +60,37 @@ Commits sugeridos:
 
 Não é necessário ter a mesma quantidade de commits. Eles devem representar entregas reais e compreensíveis. Toda classe deve ter o cabeçalho do template: CAMADA, RESPONSABILIDADE e SITUAÇÃO. Services também indicam REGRAS; Controllers e Services indicam ROTAS ATENDIDAS. O DTO de entrada de Plantio recebe IDs; a resposta usa TalhaoResponseDTO e CulturaResponseDTO aninhados.
 
+## Projeto Final (N3) — carta C4
+
+A autenticação JWT da carta C4 já está no repositório. Para os requisitos obrigatórios do N3, cada integrante evolui a própria entidade.
+
+### Kauã Ghizzo — Talhão, configuração e README
+
+Situação atual: implementado localmente, ainda sem commit; falta executar `.\mvnw.cmd test` com Docker aberto.
+
+- PUT /talhoes/{id}: a área não fica menor que a ocupada por plantios ativos (R1) e a irrigação não sai com plantio ativo de cultura que a exige (R2).
+- DELETE /talhoes/{id}: retorna 204; talhão com plantios registrados não é excluído (400).
+- GET /talhoes com paginação (`page`, `size`, `sort`) e filtros opcionais (`nome`, `irrigado`, `areaMinima`, `areaMaxima`).
+- PaginacaoConfig: formato JSON único das páginas (`content` + `page`), já pronto para Cultura e Plantio.
+- ApiExceptionHandler: ordenação por campo inexistente retorna 400.
+- `.env` commitado com valores locais (banco, JWT e usuário inicial), lido pelo Docker Compose e pela aplicação; `.gitignore` ajustado.
+- TalhaoApiTest com edição, exclusão, 401, paginação e filtros.
+- README: N3, rotas de Talhão, erro 401, paginação, `.env` e limitações.
+
+Para Henrique e Thiago reaproveitarem: retornar `Page<...ResponseDTO>` no Service, receber `@ParameterObject @PageableDefault(size = 10, sort = "id") Pageable` no Controller e montar os filtros com Specification, como em `TalhaoSpecifications`. Foram adicionados `existsByTalhaoId` e `existsByTalhaoIdAndDataColheitaIsNullAndCulturaExigeIrrigacaoTrue` ao PlantioRepository.
+
+### Henrique Jochen — Cultura e documentação da carta
+
+- PUT e DELETE /culturas/{id}; bloquear a exclusão de cultura usada em plantios.
+- Paginação e filtros em GET /culturas.
+- Plano da Carta (Entrega 01), testes de PUT/DELETE com 401 e roteiro da demonstração da C4.
+
+### Thiago Devilla — Plantio e aplicação prática
+
+- PUT e DELETE /plantios/{id}, revalidando R1–R3.
+- Paginação e filtros em GET /plantios.
+- Aplicação prática (Visualização de Dados): endpoints de estatística sobre ocupação e colheitas.
+
 ## Apresentação
 
 - Kauã: execução, camadas e API simples, com 400 e 404 — 3 minutos.
