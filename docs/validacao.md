@@ -2,15 +2,15 @@
 
 ## Verificação automatizada de Plantio
 
-A suíte src/test/java/api/PlantioApiTest.java executa a API HTTP em porta aleatória contra PostgreSQL 16-alpine temporário gerenciado por Testcontainers. As migrations V1–V4 são aplicadas do zero e o Hibernate valida as entidades. O banco local projeto não é usado nem apagado.
+As suítes src/test/java/api/PlantioApiTest.java e src/test/java/api/AuthApiTest.java executam a API HTTP em porta aleatória contra PostgreSQL 16-alpine temporário gerenciado por Testcontainers. As migrations V1–V5 são aplicadas do zero e o Hibernate valida as entidades. O banco local projeto não é usado nem apagado. Os testes definem chave JWT e usuário próprios via `@DynamicPropertySource`; as operações protegidas de PlantioApiTest enviam `Authorization: Bearer <token>` obtido em POST /auth/login.
 
-Validação: **10 testes executados, 0 falhas, 0 erros e 0 ignorados**. O build concluiu com **BUILD SUCCESS**, executou a suíte e gerou o JAR executável. Resultado conferido em `target/surefire-reports/api.PlantioApiTest.txt`.
+Validação: **17 testes executados (10 de Plantio + 7 de autenticação), 0 falhas, 0 erros e 0 ignorados**. `.\mvnw.cmd verify` concluiu com **BUILD SUCCESS**, executou a suíte e gerou o JAR executável. Resultados em `target/surefire-reports`.
 
 Ambiente utilizado na validação anterior: Windows 11, Microsoft JDK 25.0.4.1, Maven 3.9.12 e Docker Desktop, com PostgreSQL 16-alpine temporário via Testcontainers; atualizado com `V4__remover_regras_de_negocio_do_banco.sql` e teste automatizado garantindo ausência de `CHECK` no banco.
 
 | Teste | O que comprova |
 |---|---|
-| criaConsultaCalculaPrevisaoEIgnoraCamposControladosPelaApi | POST 201 e Location, DTOs aninhados, GET/listagem, V1–V4, R3 e campos extras sem sobrescrever previsão/colheita |
+| criaConsultaCalculaPrevisaoEIgnoraCamposControladosPelaApi | POST 201 e Location, DTOs aninhados, GET/listagem, V1–V5, R3 e campos extras sem sobrescrever previsão/colheita |
 | bancoMantemApenasIntegridadeEstruturalSemRegrasDeNegocioEmCheck | Ausência de constraints `CHECK` nas três tabelas e substituição do índice parcial por `idx_plantios_talhao` |
 | permiteOcuparExatamenteALimiteEBloqueiaExcessoSemSalvar | Soma de plantios ativos, capacidade exata aceita, excesso 400 e ausência de registro rejeitado; plantio futuro ocupa área |
 | bloqueiaIrrigacaoIncompativelSemOcuparArea | R2 retorna 400 e não persiste plantio inválido |
@@ -20,6 +20,18 @@ Ambiente utilizado na validação anterior: Windows 11, Microsoft JDK 25.0.4.1, 
 | cadastrosSimultaneosNaoUltrapassamCapacidade | Dois pedidos de 6 ha em talhão de 10 ha: um 201, outro 400; total ativo 6 ha |
 | colheitasSimultaneasNaoFinalizamDuasVezes | Dois pedidos simultâneos de colheita: um 200 e outro 400 |
 | swaggerDescreveStatusEObjetosDaResposta | OpenAPI declara 201/400 e talhao como TalhaoResponseDTO |
+
+### Autenticação JWT — Carta C4 (AuthApiTest)
+
+| Teste | O que comprova |
+|---|---|
+| loginValidoRetornaTokenJwt | POST /auth/login 200 com token JWT (3 partes), tipo Bearer e validade positiva |
+| loginInvalidoRetorna401ECamposVaziosRetornam400 | Senha errada e usuário inexistente: 401 com a mesma mensagem genérica; campos vazios: 400 com lista campos |
+| senhaEhArmazenadaComHashBcrypt | senha_hash diferente da senha, formato BCrypt ($2…) e validado pelo PasswordEncoder |
+| rotasDeEscritaSemTokenRetornam401SemPersistir | POST /talhoes, /culturas, /plantios, PUT /plantios/{id}/colher e DELETE sem token: 401 em ErroDTO, sem gravar nada |
+| tokensInvalidosRetornam401 | Token malformado, assinado com outra chave, expirado ou sem prefixo Bearer: 401 |
+| tokenValidoPermiteRotasProtegidas | Com token válido, POST /talhoes retorna 201 |
+| rotasGetEOpenApiContinuamPublicas | GET /talhoes, /culturas, /plantios e /v3/api-docs sem token: 200; OpenAPI declara bearerAuth e /auth/login |
 
 Para repetir, com Docker Desktop aberto:
 
@@ -65,6 +77,7 @@ Tentativas antigas de build offline não concluídas foram superadas nesta revis
 
 ## Roteiro de demonstração manual
 
+0. Iniciar a API com `JWT_SECRET`, `APP_ADMIN_USERNAME` e `APP_ADMIN_PASSWORD` definidos (ver README). Fazer POST /auth/login, copiar o token e clicar em **Authorize** no Swagger. Sem token, os passos de cadastro e colheita retornam 401.
 1. Cadastrar talhão com 10 hectares e irrigado true. Anotar o ID retornado.
 2. Cadastrar cultura com ciclo 120 e exigeIrrigacao true. Anotar o ID retornado.
 3. Usar esses IDs em POST /plantios com área 10 e dataPlantio 2026-10-01: 201, previsão 2027-01-29 e dataColheita nula.

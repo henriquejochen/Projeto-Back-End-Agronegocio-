@@ -14,30 +14,32 @@ Talhão, Cultura e Plantio estão implementados. Cadastro, consultas e colheita 
 | Erros | ErroDTO, com lista campos |
 | Documentação viva | /swagger-ui.html e /v3/api-docs |
 | Relacionamentos | Entrada por IDs; saída por objetos DTO, nunca entidades JPA |
+| Autenticação | JWT Bearer (Carta C4): POST, PUT e DELETE exigem `Authorization: Bearer <token>`; GET, Swagger e POST /auth/login são públicos. Sem token ou com token inválido: 401 em ErroDTO |
 
 ## Rotas
 
-| Verbo | Caminho | O que faz | Entrada | Saída | Sucesso | Erros | Funciona |
+| Verbo | Caminho | O que faz | Entrada | Saída | Sucesso | Erros | Autenticação |
 |---|---|---|---|---|---|---|---|
-| POST | /talhoes | Cadastra talhão | TalhaoRequestDTO | TalhaoResponseDTO | 201 | 400, 401 | sim |
-| GET | /talhoes | Lista paginada com filtros opcionais | nome, irrigado, areaMinima, areaMaxima, page, size, sort | Página de TalhaoResponseDTO | 200 | 400 | sim |
-| GET | /talhoes/{id} | Busca talhão | ID no caminho | TalhaoResponseDTO | 200 | 400, 404 | sim |
-| PUT | /talhoes/{id} | Edita talhão | TalhaoRequestDTO | TalhaoResponseDTO | 200 | 400, 401, 404 | sim |
-| DELETE | /talhoes/{id} | Exclui talhão sem plantios | ID no caminho | Sem corpo | 204 | 400, 401, 404 | sim |
-| POST | /culturas | Cadastra cultura | CulturaRequestDTO | CulturaResponseDTO | 201 | 400 | sim |
-| GET | /culturas | Lista por ID | Nenhuma | Lista de CulturaResponseDTO | 200 | — | sim |
-| GET | /culturas/{id} | Busca cultura | ID no caminho | CulturaResponseDTO | 200 | 400, 404 | sim |
-| POST | /plantios | Registra plantio | PlantioRequestDTO | PlantioResponseDTO | 201 | 400, 404 | sim |
-| GET | /plantios | Lista por ID | Nenhuma | Lista de PlantioResponseDTO | 200 | — | sim |
-| GET | /plantios/{id} | Busca plantio | ID no caminho | PlantioResponseDTO | 200 | 400, 404 | sim |
-| PUT | /plantios/{id}/colher | Registra colheita | ColheitaRequestDTO | PlantioResponseDTO | 200 | 400, 404 | sim |
+| POST | /auth/login | Autentica e emite JWT | LoginRequestDTO | LoginResponseDTO | 200 | 400, 401 | pública |
+| POST | /talhoes | Cadastra talhão | TalhaoRequestDTO | TalhaoResponseDTO | 201 | 400, 401 | JWT |
+| GET | /talhoes | Lista paginada com filtros opcionais | nome, irrigado, areaMinima, areaMaxima, page, size, sort | Página de TalhaoResponseDTO | 200 | 400 | pública |
+| GET | /talhoes/{id} | Busca talhão | ID no caminho | TalhaoResponseDTO | 200 | 400, 404 | pública |
+| PUT | /talhoes/{id} | Edita talhão | TalhaoRequestDTO | TalhaoResponseDTO | 200 | 400, 401, 404 | JWT |
+| DELETE | /talhoes/{id} | Exclui talhão sem plantios | ID no caminho | Sem corpo | 204 | 400, 401, 404 | JWT |
+| POST | /culturas | Cadastra cultura | CulturaRequestDTO | CulturaResponseDTO | 201 | 400, 401 | JWT |
+| GET | /culturas | Lista por ID | Nenhuma | Lista de CulturaResponseDTO | 200 | — | pública |
+| GET | /culturas/{id} | Busca cultura | ID no caminho | CulturaResponseDTO | 200 | 400, 404 | pública |
+| POST | /plantios | Registra plantio | PlantioRequestDTO | PlantioResponseDTO | 201 | 400, 401, 404 | JWT |
+| GET | /plantios | Lista por ID | Nenhuma | Lista de PlantioResponseDTO | 200 | — | pública |
+| GET | /plantios/{id} | Busca plantio | ID no caminho | PlantioResponseDTO | 200 | 400, 404 | pública |
+| PUT | /plantios/{id}/colher | Registra colheita | ColheitaRequestDTO | PlantioResponseDTO | 200 | 400, 401, 404 | JWT |
 
 ### Rotas das regras de negócio
 
 | Verbo | Caminho | Regra | Sucesso | Erros | Situação |
 |---|---|---|---|---|---|
-| POST | /plantios | R1 (área), R2 (irrigação), R3 (previsão) | 201 | 400, 404 | Implementada |
-| PUT | /plantios/{id}/colher | Impedir repetição e datas inválidas; liberar área | 200 | 400, 404 | Implementada |
+| POST | /plantios | R1 (área), R2 (irrigação), R3 (previsão) | 201 | 400, 401, 404 | Implementada |
+| PUT | /plantios/{id}/colher | Impedir repetição e datas inválidas; liberar área | 200 | 400, 401, 404 | Implementada |
 | PUT | /talhoes/{id} | Área não pode ficar menor que a ocupada por plantios ativos (R1); irrigação não pode ser removida com plantio ativo de cultura que a exige (R2) | 200 | 400, 401, 404 | Implementada |
 | DELETE | /talhoes/{id} | Talhão com plantios registrados não pode ser excluído (preserva o histórico) | 204 | 400, 401, 404 | Implementada |
 
@@ -54,6 +56,36 @@ Edição e exclusão de Talhão estão implementadas. Edição e exclusão de Cu
 | PlantioRequestDTO | entrada | talhaoId, culturaId, areaHectares, dataPlantio | Implementado: IDs positivos obrigatórios, área com limites de Talhão e data obrigatória |
 | PlantioResponseDTO | saída | id, talhao (TalhaoResponseDTO), cultura (CulturaResponseDTO), areaHectares, dataPlantio, previsaoColheita, dataColheita | Implementado: objetos DTO aninhados, previsão calculada e colheita inicialmente nula |
 | ColheitaRequestDTO | entrada | dataColheita | Implementado: obrigatória e não futura; Service impede data anterior ao plantio e segunda colheita |
+| LoginRequestDTO | entrada | username, password | Ambos obrigatórios e não vazios |
+| LoginResponseDTO | saída | token, tipo, expiraEmSegundos | tipo sempre "Bearer"; validade configurável (padrão 3600 s) |
+
+## Autenticação — Carta C4 (Guardião)
+
+POST /auth/login recebe:
+~~~json
+{"username":"admin","password":"sua-senha"}
+~~~
+
+Retorna 200:
+~~~json
+{"token":"eyJhbGciOiJIUzI1NiJ9...","tipo":"Bearer","expiraEmSegundos":3600}
+~~~
+
+Credenciais inválidas (senha errada ou usuário inexistente) retornam 401 com a mesma mensagem genérica, para não revelar quais usuários existem. Campos vazios retornam 400 com a lista campos.
+
+Nas rotas protegidas, envie o cabeçalho `Authorization: Bearer <token>`. Sem token, com token malformado, assinado com outra chave ou expirado:
+~~~json
+{
+  "status": 401,
+  "erro": "Unauthorized",
+  "mensagem": "Autenticação necessária: informe um token JWT válido em Authorization: Bearer",
+  "caminho": "/talhoes",
+  "timestamp": "2026-12-02T19:00:00",
+  "campos": []
+}
+~~~
+
+Não há rota pública de cadastro de usuários; o usuário inicial é criado na inicialização a partir de variáveis de ambiente (ver README).
 
 ## Exemplos e comportamento
 

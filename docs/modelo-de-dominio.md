@@ -2,7 +2,7 @@
 
 Responsável: Henrique Jochen, em alinhamento com Thiago para Plantio.
 
-Talhão, Cultura e Plantio estão implementados. O diagrama corresponde às tabelas criadas pelas migrations V1–V4 e aos relacionamentos JPA de Plantio.
+Talhão, Cultura e Plantio estão implementados. O diagrama corresponde às tabelas criadas pelas migrations V1–V4 e aos relacionamentos JPA de Plantio. A tabela usuarios (V5, autenticação da Carta C4) é descrita ao final e não se relaciona com o domínio.
 
 ## Diagrama ER
 
@@ -90,6 +90,20 @@ O DTO de entrada usa talhaoId e culturaId. O DTO de saída tem talhao (TalhaoRes
 | V2 | V2__criar_culturas.sql | Tabela culturas | Implementada |
 | V3 | V3__criar_plantios.sql | Tabela plantios com as duas chaves estrangeiras | Implementada |
 | V4 | V4__remover_regras_de_negocio_do_banco.sql | Remove constraints CHECK e índice parcial de negócio, mantendo regras somente na aplicação | Implementada |
+| V5 | V5__criar_usuarios.sql | Tabela usuarios para autenticação JWT (Carta C4) | Implementada |
+
+## Usuário — implementado (Carta C4)
+
+Tabela: usuarios. Migration: V5__criar_usuarios.sql. Entidade de infraestrutura de segurança, sem relacionamento com as entidades de domínio.
+
+| Coluna | Tipo SQL | Atributo Java | Obrigatório / restrição |
+|---|---|---|---|
+| id | BIGINT | Long id | Chave primária gerada por identidade |
+| username | VARCHAR(100) | String username | NOT NULL e UNIQUE |
+| senha_hash | VARCHAR(255) | String senhaHash | NOT NULL; somente hash BCrypt, nunca a senha em texto puro |
+| ativo | BOOLEAN | boolean ativo | NOT NULL, padrão TRUE; usuário inativo não autentica |
+
+Não há rota pública de cadastro. O usuário inicial é criado na inicialização por UsuarioInicialConfig a partir de variáveis de ambiente, somente se ainda não existir.
 
 ## Regras implementadas no PlantioService
 
