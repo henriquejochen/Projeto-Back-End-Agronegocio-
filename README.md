@@ -78,6 +78,8 @@ Controller → Service → Repository → PostgreSQL. O Service usa o Mapper par
 
 Infraestrutura implementada: Application, OpenApiConfig, PaginacaoConfig (formato JSON das páginas), ApiExceptionHandler, ErroDTO, CampoErroDTO, RecursoNaoEncontradoException e RegraDeNegocioException. TalhaoNaoEncontradoException e CulturaNaoEncontradaException especializam o erro 404. PlantioNaoEncontradoException especializa o erro 404 de Plantio. As exceções ficam em service, conforme o template da disciplina.
 
+Autenticação (carta C4): Usuario + UsuarioRepository (migration V5__criar_usuarios.sql), LoginRequestDTO / LoginResponseDTO, AuthService, AuthController e o pacote `security` (SecurityConfig, JwtService, JwtProperties, JwtAuthenticationFilter, JwtAuthenticationEntryPoint, UsuarioUserDetailsService e UsuarioInicialConfig).
+
 ## Entidades
 
 | Entidade | O que representa | Como se relaciona |
@@ -92,28 +94,30 @@ Plantio possui dois relacionamentos @ManyToOne, com chaves estrangeiras criadas 
 
 ### As que já funcionam
 
-Implementadas no código; os testes manuais confirmados e os cenários pendentes estão em [validação](docs/validacao.md).
+Implementadas no código; os testes manuais confirmados e os cenários pendentes estão em [validação](docs/validacao.md). Rotas marcadas com **JWT** exigem `Authorization: Bearer <token>` (sem token: 401); veja a [carta C4](#carta-c4--guardião-autenticação-jwt).
 
-| Verbo | Caminho | O que faz | Regra | Sucesso | Erros |
-|---|---|---|---|---|---|
-| POST | /talhoes | Cadastra talhão | Validações do DTO | 201 | 400, 401 |
-| GET | /talhoes | Lista talhões com paginação, ordenação e filtros (nome, irrigado, areaMinima, areaMaxima) | Nenhuma | 200 | 400 |
-| GET | /talhoes/{id} | Consulta talhão | Nenhuma | 200 | 400, 404 |
-| PUT | /talhoes/{id} | Edita talhão | Área ≥ ocupada (R1) e irrigação mantida se exigida (R2) | 200 | 400, 401, 404 |
-| DELETE | /talhoes/{id} | Exclui talhão sem plantios | Talhão com plantios não é excluído | 204 | 400, 401, 404 |
-| POST | /culturas | Cadastra cultura | Validações do DTO | 201 | 400 |
-| GET | /culturas | Lista culturas por ID | Nenhuma | 200 | — |
-| GET | /culturas/{id} | Consulta cultura | Nenhuma | 200 | 400, 404 |
-| POST | /plantios | Cadastra plantio | R1, R2, R3 | 201 | 400, 404 |
-| GET | /plantios | Lista plantios por ID | Nenhuma | 200 | — |
-| GET | /plantios/{id} | Consulta plantio | Nenhuma | 200 | 400, 404 |
-| PUT | /plantios/{id}/colher | Registra colheita e libera área | Colheita única e data válida | 200 | 400, 404 |
+| Verbo | Caminho | O que faz | Regra | Sucesso | Erros | Autenticação |
+|---|---|---|---|---|---|---|
+| POST | /auth/login | Autentica e devolve token JWT | Usuário e senha obrigatórios | 200 | 400, 401 | pública |
+| POST | /talhoes | Cadastra talhão | Validações do DTO | 201 | 400, 401 | **JWT** |
+| GET | /talhoes | Lista talhões com paginação, ordenação e filtros (nome, irrigado, areaMinima, areaMaxima) | Nenhuma | 200 | 400 | pública |
+| GET | /talhoes/{id} | Consulta talhão | Nenhuma | 200 | 400, 404 | pública |
+| PUT | /talhoes/{id} | Edita talhão | Área ≥ ocupada (R1) e irrigação mantida se exigida (R2) | 200 | 400, 401, 404 | **JWT** |
+| DELETE | /talhoes/{id} | Exclui talhão sem plantios | Talhão com plantios não é excluído | 204 | 400, 401, 404 | **JWT** |
+| POST | /culturas | Cadastra cultura | Validações do DTO | 201 | 400, 401 | **JWT** |
+| GET | /culturas | Lista culturas por ID | Nenhuma | 200 | — | pública |
+| GET | /culturas/{id} | Consulta cultura | Nenhuma | 200 | 400, 404 | pública |
+| POST | /plantios | Cadastra plantio | R1, R2, R3 | 201 | 400, 401, 404 | **JWT** |
+| GET | /plantios | Lista plantios por ID | Nenhuma | 200 | — | pública |
+| GET | /plantios/{id} | Consulta plantio | Nenhuma | 200 | 400, 404 | pública |
+| PUT | /plantios/{id}/colher | Registra colheita e libera área | Colheita única e data válida | 200 | 400, 401, 404 | **JWT** |
 
-Exemplo de requisição:
+Exemplo de requisição (com o token obtido em POST /auth/login):
 
 ```http
 POST /culturas
 Content-Type: application/json
+Authorization: Bearer <token>
 
 {"nome":"Milho","cicloDias":120,"exigeIrrigacao":false}
 ```
@@ -197,7 +201,7 @@ docker compose up -d --wait
 .\mvnw.cmd spring-boot:run
 ```
 
-No Linux/macOS, use ./mvnw spring-boot:run. Execute os comandos na pasta raiz do projeto, onde fica o `.env`. O banco local usa nome, usuário e senha projeto. O login inicial é `admin` / `admin123` (veja a [carta C4](#carta-c4--guardião-autenticação-jwt)). Flyway aplica as migrations; Hibernate valida o schema. Não crie tabelas manualmente.
+No Linux/macOS, use ./mvnw spring-boot:run. Execute os comandos na pasta raiz do projeto, onde fica o `.env` (variáveis definidas no sistema operacional têm prioridade sobre o `.env`). O banco local usa nome, usuário e senha projeto. O login inicial é `admin` / `admin123` (veja a [carta C4](#carta-c4--guardião-autenticação-jwt)). Flyway aplica as migrations; Hibernate valida o schema. Não crie tabelas manualmente.
 
 | Endereço | O que é |
 |---|---|
@@ -214,7 +218,7 @@ Se a porta 8080 estiver ocupada:
 
 Nesse caso, use http://localhost:8081/swagger-ui.html e http://localhost:8081/v3/api-docs. A porta 8081 foi usada nos testes manuais de Cultura. Mantenha o terminal aberto durante os testes.
 
-Para parar: Ctrl+C na API e docker compose stop no banco. Alterações em tabelas já criadas exigem migration nova; não altere V1–V4 já aplicadas.
+Para parar: Ctrl+C na API e docker compose stop no banco. Alterações em tabelas já criadas exigem migration nova; não altere V1–V5 já aplicadas.
 
 ### Testes automatizados
 
@@ -309,7 +313,7 @@ Com Docker Desktop aberto: `.\mvnw.cmd test`. Os testes definem chave e usuário
 | Estrutura | Talhão, Cultura, Plantio e Usuário com migrations (V1–V5), entidades, DTOs e todas as camadas |
 | API, regras e segurança | Cadastro e consultas das três entidades, CRUD completo com paginação e filtros em Talhão, colheita, R1–R3 e autenticação JWT (Carta C4) |
 
-**Validação:** antes da evolução de Talhão, a suíte executada com PostgreSQL via Testcontainers teve **17 testes, 0 falhas, 0 erros, 0 ignorados e BUILD SUCCESS** (`PlantioApiTest` + `AuthApiTest`). `TalhaoApiTest` (6 testes de edição, exclusão, paginação e filtros) foi adicionado depois e precisa ser executado com `.\mvnw.cmd test` antes da entrega. A validação anterior incluiu a verificação de que o banco mantém apenas integridade estrutural sem `CHECK` de regras de negócio e proteção JWT das rotas de escrita. Os testes manuais confirmaram cadastro/listagem de plantios, previsão, liberação de área após colheita e bloqueio de excesso pela R1. Veja as evidências e os cenários restantes em [validação](docs/validacao.md). Ainda falta conferir a entrega em clone limpo e completar os cenários manuais documentados.
+**Validação:** suíte executada com PostgreSQL via Testcontainers: **23 testes, 0 falhas, 0 erros, 0 ignorados e BUILD SUCCESS** (`PlantioApiTest` + `AuthApiTest` + `TalhaoApiTest`), incluindo verificação de que o banco mantém apenas integridade estrutural sem `CHECK` de regras de negócio, proteção JWT das rotas de escrita e edição/exclusão/paginação/filtros de talhões. Os testes manuais confirmaram cadastro/listagem de plantios, previsão, liberação de área após colheita e bloqueio de excesso pela R1. Veja as evidências e os cenários restantes em [validação](docs/validacao.md). Ainda falta conferir a entrega em clone limpo e completar os cenários manuais documentados.
 
 ## Documentação
 

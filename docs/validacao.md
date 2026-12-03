@@ -2,9 +2,9 @@
 
 ## Verificação automatizada de Plantio
 
-As suítes src/test/java/api/PlantioApiTest.java e src/test/java/api/AuthApiTest.java executam a API HTTP em porta aleatória contra PostgreSQL 16-alpine temporário gerenciado por Testcontainers. As migrations V1–V5 são aplicadas do zero e o Hibernate valida as entidades. O banco local projeto não é usado nem apagado. Os testes definem chave JWT e usuário próprios via `@DynamicPropertySource`; as operações protegidas de PlantioApiTest enviam `Authorization: Bearer <token>` obtido em POST /auth/login.
+As suítes src/test/java/api/PlantioApiTest.java, src/test/java/api/AuthApiTest.java e src/test/java/api/TalhaoApiTest.java executam a API HTTP em porta aleatória contra PostgreSQL 16-alpine temporário gerenciado por Testcontainers. As migrations V1–V5 são aplicadas do zero e o Hibernate valida as entidades. O banco local projeto não é usado nem apagado. Os testes definem chave JWT e usuário próprios via `@DynamicPropertySource`; as operações protegidas enviam `Authorization: Bearer <token>` obtido em POST /auth/login.
 
-Validação: **17 testes executados (10 de Plantio + 7 de autenticação), 0 falhas, 0 erros e 0 ignorados**. `.\mvnw.cmd verify` concluiu com **BUILD SUCCESS**, executou a suíte e gerou o JAR executável. Resultados em `target/surefire-reports`.
+Validação: **23 testes executados (10 de Plantio + 7 de autenticação + 6 de Talhão), 0 falhas, 0 erros e 0 ignorados**. `.\mvnw.cmd verify` concluiu com **BUILD SUCCESS**, executou a suíte e gerou o JAR executável. Resultados em `target/surefire-reports`.
 
 Ambiente utilizado na validação anterior: Windows 11, Microsoft JDK 25.0.4.1, Maven 3.9.12 e Docker Desktop, com PostgreSQL 16-alpine temporário via Testcontainers; atualizado com `V4__remover_regras_de_negocio_do_banco.sql` e teste automatizado garantindo ausência de `CHECK` no banco.
 
